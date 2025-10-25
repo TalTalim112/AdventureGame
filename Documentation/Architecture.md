@@ -1,0 +1,417 @@
+# Architecture Documentation
+
+## Overview
+
+This document describes the overall architecture and design patterns used in the Adventure Game project. The game follows a component-based architecture with clear separation of concerns.
+
+## High-Level Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                     Main Game Loop                       │
+│                      (main.cpp)                          │
+└─────────────────┬───────────────────────┬───────────────┘
+                  │                       │
+         ┌────────▼────────┐     ┌───────▼────────┐
+         │  Event Handler  │     │  Delta Time    │
+         │                 │     │  Calculator    │
+         └────────┬────────┘     └───────┬────────┘
+                  │                      │
+         ┌────────▼──────────────────────▼────────┐
+         │          Update Phase                   │
+         │  - Player Input                         │
+         │  - Physics/Movement                     │
+         │  - Collision Detection (future)         │
+         │  - Game State Updates (future)          │
+         └────────┬────────────────────────────────┘
+                  │
+         ┌────────▼────────────────────────────────┐
+         │          Render Phase                   │
+         │  - Clear Screen                         │
+         │  - Draw Map (future)                    │
+         │  - Draw Entities (Player, NPCs, etc.)   │
+         │  - Draw UI (future)                     │
+         │  - Display Frame                        │
+         └─────────────────────────────────────────┘
+```
+
+## Design Patterns
+
+### 1. **Game Loop Pattern**
+
+The core of the game follows the standard game loop pattern:
+
+```cpp
+while (window.isOpen())
+{
+    // 1. Event Handling
+    handleEvents();
+
+    // 2. Update
+    update(deltaTime);
+
+    // 3. Render
+    render();
+}
+```
+
+**Why this pattern?**
+- Clear separation of input, logic, and rendering
+- Consistent frame timing
+- Easy to understand and extend
+
+**Location**: [src/main.cpp:40-78](../src/main.cpp#L40-L78)
+
+### 2. **Entity Component System (Future)**
+
+Currently, we have a simple object-oriented approach with the `Player` class. As the game grows, we'll transition to a component-based architecture:
+
+```
+Entity (GameObject)
+├── Component: Transform (position, rotation, scale)
+├── Component: Sprite (visual representation)
+├── Component: Controller (handles input)
+├── Component: Collider (physics/collision)
+└── Component: Stats (health, speed, etc.)
+```
+
+**Current State**: Simple OOP with Player class
+**Future State**: Full ECS for NPCs, items, enemies, etc.
+
+### 3. **Delta Time for Frame Independence**
+
+All movement and time-based calculations use delta time:
+
+```cpp
+movement = speed * deltaTime
+```
+
+**Why?**
+- Ensures consistent gameplay on different hardware
+- 60 FPS machine and 144 FPS machine have same game speed
+- Professional game development standard
+
+**Implementation**: [src/main.cpp:43](../src/main.cpp#L43)
+
+### 4. **Encapsulation & Single Responsibility**
+
+Each class has a single, well-defined purpose:
+
+| Class | Responsibility |
+|-------|---------------|
+| `Player` | Player state, movement, rendering |
+| `main()` | Window management, game loop orchestration |
+| (Future) `TileMap` | World/level data and rendering |
+| (Future) `NPC` | NPC behavior and dialogue |
+| (Future) `GameState` | Save data, progression tracking |
+
+## Directory Structure Philosophy
+
+```
+AdventureGame/
+├── src/              # Implementation files (.cpp)
+│   └── *.cpp         # One implementation per class
+├── include/          # Header files (.h)
+│   └── *.h           # Public interfaces and class definitions
+├── assets/           # Game content (NOT code)
+│   ├── sprites/      # Visual assets
+│   ├── tiles/        # Map tiles
+│   ├── sounds/       # Audio effects
+│   └── music/        # Background music
+├── build/            # Build artifacts (git ignored)
+├── Documentation/    # Technical documentation
+└── tests/            # Unit tests (future)
+```
+
+**Rationale**:
+- Clear separation of code (.cpp/.h) and data (assets)
+- Header files define "what", source files define "how"
+- Build artifacts isolated from source code
+- Easy to navigate for new developers
+
+## Core Systems
+
+### 1. Window & Rendering System
+
+**Responsibility**: Managing the game window and rendering pipeline
+
+**Key Components**:
+- `sf::RenderWindow` - SFML window object
+- Frame rate limiting (60 FPS)
+- VSync disabled (using manual frame limiting for consistency)
+
+**Code Location**: [src/main.cpp:19-22](../src/main.cpp#L19-L22)
+
+**Rendering Order**:
+1. Clear screen (background color)
+2. Draw map layers (future)
+3. Draw entities (player, NPCs, items)
+4. Draw UI elements (future)
+5. Display frame buffer
+
+### 2. Input System
+
+**Current Implementation**: Polling-based input
+
+```cpp
+// Real-time input (held keys)
+if (sf::Keyboard::isKeyPressed(sf::Keyboard::W)) {
+    // Continuous movement
+}
+
+// Event-based input (single press)
+if (event.type == sf::Event::KeyPressed) {
+    if (event.key.code == sf::Keyboard::Escape) {
+        // Menu toggle
+    }
+}
+```
+
+**When to use each**:
+- **Polling** (`isKeyPressed`): Movement, continuous actions
+- **Events** (`Event::KeyPressed`): Menus, dialogue advancement, inventory
+
+**Code Location**:
+- Polling: [src/Player.cpp:32-54](../src/Player.cpp#L32-L54)
+- Events: [src/main.cpp:48-60](../src/main.cpp#L48-L60)
+
+### 3. Movement System
+
+**Physics Model**: Velocity-based movement with normalization
+
+```cpp
+// Calculate desired direction
+velocity = (input.x, input.y)  // [-1, 1] range
+
+// Normalize (prevent faster diagonal movement)
+if (length(velocity) != 0) {
+    velocity = velocity / length(velocity)
+}
+
+// Apply speed and time
+position += velocity * speed * deltaTime
+```
+
+**Implementation**: [src/Player.cpp:24-65](../src/Player.cpp#L24-L65)
+
+**Future Enhancements**:
+- Acceleration/deceleration (smooth start/stop)
+- Friction/drag
+- Collision response
+- Tile-based movement snapping (optional, for retro feel)
+
+## Data Flow
+
+### Player Movement Data Flow
+
+```
+Keyboard Input
+    ↓
+Player::handleInput() ──→ Calculate velocity vector
+    ↓
+Player::update(dt) ──→ Apply velocity * speed * deltaTime
+    ↓
+sf::RectangleShape::move() ──→ Update position
+    ↓
+Player::render() ──→ Draw at new position
+    ↓
+Screen Display
+```
+
+### Main Loop Data Flow
+
+```
+┌─────────────────────────┐
+│   sf::Clock::restart()  │ ──→ deltaTime
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│  sf::Event::pollEvent() │ ──→ events (close, key press)
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│  Player::handleInput()  │ ──→ velocity vector
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│  Player::update(dt)     │ ──→ new position
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│  Player::render()       │ ──→ draw calls
+└────────────┬────────────┘
+             │
+┌────────────▼────────────┐
+│  window.display()       │ ──→ screen output
+└─────────────────────────┘
+```
+
+## Memory Management
+
+### Current Strategy: Stack Allocation
+
+```cpp
+// Objects created on the stack (automatic memory management)
+Player player(400.0f, 300.0f);
+sf::Clock clock;
+```
+
+**Pros**:
+- Simple, no manual memory management
+- No memory leaks
+- Fast allocation/deallocation
+
+**Future Considerations**:
+- When we have many entities (NPCs, items), we'll use:
+  - `std::vector<std::unique_ptr<Entity>>` for dynamic entities
+  - Object pools for frequently created/destroyed objects
+  - Smart pointers (`unique_ptr`, `shared_ptr`) to avoid raw pointers
+
+### SFML Resource Management
+
+SFML objects (Textures, Fonts, Sounds) should be:
+1. Loaded once at startup
+2. Stored in a central resource manager
+3. Accessed by reference/pointer (not copied)
+
+**Why?** Copying textures is expensive!
+
+```cpp
+// GOOD - load once, use many times
+sf::Texture playerTexture;
+playerTexture.loadFromFile("player.png");
+sprite1.setTexture(playerTexture);  // References same texture
+sprite2.setTexture(playerTexture);
+
+// BAD - expensive copy
+sf::Texture texture1;
+texture1.loadFromFile("player.png");
+sf::Texture texture2 = texture1;  // EXPENSIVE COPY!
+```
+
+## Future Architecture Plans
+
+### Phase 1: Tile System (Next)
+- `TileMap` class for world representation
+- Tile-based collision detection
+- Map loading from files (JSON/TMX format)
+
+### Phase 2: Entity System
+- Base `Entity` class
+- `NPC`, `Item`, `Obstacle` derived classes
+- Entity manager for update/render all entities
+
+### Phase 3: State Machine
+- `GameState` interface
+- States: `MenuState`, `PlayState`, `PauseState`, `DialogueState`
+- State stack for overlay states (pause over game)
+
+### Phase 4: Resource Manager
+- `ResourceManager<T>` template class
+- Centralized asset loading
+- Resource caching to prevent duplicates
+
+### Phase 5: Save System
+- Serialization of game state
+- Save/load functionality
+- Player progression tracking
+
+## Performance Considerations
+
+### Current Performance Profile
+
+- **Target**: 60 FPS (16.67ms per frame)
+- **Current bottleneck**: None (simple rendering)
+- **Future bottlenecks**:
+  - Tile rendering (hundreds of tiles per frame)
+  - Entity updates (many NPCs)
+  - Pathfinding for AI
+
+### Optimization Strategies (Future)
+
+1. **Spatial Partitioning**: Only update/render visible entities
+2. **Dirty Rectangles**: Only redraw changed areas
+3. **Culling**: Skip rendering off-screen objects
+4. **Level of Detail**: Simpler updates for distant objects
+5. **Object Pooling**: Reuse memory for particles, projectiles
+
+### Benchmarking Plan
+
+```cpp
+// Add timing for each phase
+auto updateStart = clock.now();
+update(deltaTime);
+auto updateEnd = clock.now();
+updateTime = updateEnd - updateStart;
+```
+
+Track:
+- Update time (ms)
+- Render time (ms)
+- Entity count
+- FPS stability
+
+## Scalability
+
+### Current Limitations
+- Single-threaded (fine for 2D indie game)
+- No networking (single-player only)
+- Limited by SFML rendering speed (~10k sprites at 60fps)
+
+### Designed for Growth
+- Modular class structure (easy to add features)
+- Clear interfaces (easy to swap implementations)
+- Data-driven design (maps, dialogue in files, not code)
+
+## Dependencies
+
+### External Libraries
+
+| Library | Purpose | Version |
+|---------|---------|---------|
+| SFML | Graphics, window, input | 2.5+ |
+| (Future) nlohmann/json | Data file parsing | TBD |
+| (Future) Catch2 | Unit testing | TBD |
+
+### Why SFML?
+
+**Pros**:
+- Simple, beginner-friendly API
+- Cross-platform (Windows, Linux, macOS)
+- Active community
+- Good documentation
+- Lightweight
+
+**Alternatives considered**:
+- SDL2: More low-level, more complex
+- Raylib: Simpler but less features
+- Unity/Godot: Overkill for learning project
+
+## Testing Strategy (Future)
+
+### Unit Tests
+- Test individual classes in isolation
+- Mock SFML dependencies
+- Test game logic separately from rendering
+
+### Integration Tests
+- Test system interactions
+- Map loading → collision detection
+- Dialogue system → game state
+
+### Manual Testing Checklist
+- Movement in all directions
+- Collision with all tile types
+- NPC dialogue flow
+- Save/load functionality
+
+## Documentation Maintenance
+
+This document should be updated when:
+- Adding new major systems
+- Changing core architecture decisions
+- Introducing new design patterns
+- Refactoring major components
+
+**Last Updated**: 2025-10-24
+**Next Review**: After implementing tile system
