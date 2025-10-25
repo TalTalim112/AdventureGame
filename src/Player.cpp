@@ -5,13 +5,15 @@
  */
 
 #include "Player.h"
+#include "Collision.h"
 #include <iostream>
 #include <cmath>
 
 // Constructor - initialize the player
 Player::Player(float startX, float startY)
     : m_moveSpeed(200.0f),  // 200 pixels per second
-      m_velocity(0.0f, 0.0f)
+      m_velocity(0.0f, 0.0f),
+      m_hasBounds(false)   // No boundaries set by default
 {
     // Set up the player's visual appearance
     m_shape.setSize(sf::Vector2f(32.0f, 32.0f));  // 32x32 pixel square
@@ -73,6 +75,21 @@ void Player::update(float deltaTime)
     // (same speed on fast and slow computers)
     m_shape.move(m_velocity.x * m_moveSpeed * deltaTime,
                  m_velocity.y * m_moveSpeed * deltaTime);
+
+    // Apply boundary collision if bounds are set
+    if (m_hasBounds)
+    {
+        // Get current bounding box
+        sf::FloatRect playerBounds = getBounds();
+
+        // Check if player is outside world bounds
+        if (!Collision::checkWithinBounds(playerBounds, m_worldBounds))
+        {
+            // Clamp player position to stay within bounds
+            sf::Vector2f clampedPos = Collision::clampToBounds(playerBounds, m_worldBounds);
+            m_shape.setPosition(clampedPos);
+        }
+    }
 }
 
 // Draw the player to the window
@@ -91,4 +108,21 @@ sf::Vector2f Player::getPosition() const
 void Player::setPosition(float x, float y)
 {
     m_shape.setPosition(x, y);
+}
+
+// Get the player's bounding box (for collision detection)
+sf::FloatRect Player::getBounds() const
+{
+    return m_shape.getGlobalBounds();
+}
+
+// Set world boundaries that the player can't leave
+void Player::setWorldBounds(const sf::FloatRect& bounds)
+{
+    m_worldBounds = bounds;
+    m_hasBounds = true;
+
+    std::cout << "World bounds set: (" << bounds.left << ", " << bounds.top
+              << ") to (" << bounds.left + bounds.width << ", "
+              << bounds.top + bounds.height << ")" << std::endl;
 }

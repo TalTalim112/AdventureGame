@@ -24,6 +24,10 @@ int main()
     // Create the player at the center of the screen
     Player player(400.0f - 16.0f, 300.0f - 16.0f);  // Subtract half size to center it
 
+    // Set world boundaries (player can't leave the window)
+    sf::FloatRect worldBounds(0.0f, 0.0f, 800.0f, 600.0f);
+    player.setWorldBounds(worldBounds);
+
     // Clock for delta time calculation
     // Delta time = time since last frame, makes movement smooth and consistent
     sf::Clock clock;
