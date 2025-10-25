@@ -8,7 +8,10 @@ A 2D top-down adventure game inspired by Undertale and Stardew Valley, built wit
 - ✅ Controllable player character (green square)
 - ✅ Smooth 4-directional movement (WASD/Arrow keys)
 - ✅ Delta time for frame-rate independent movement
+- ✅ Collision detection system (AABB)
+- ✅ Boundary enforcement (player stays on screen)
 - ✅ Clean, modular code structure
+- ✅ Comprehensive documentation (~4,700 lines)
 
 ## Project Structure
 
@@ -226,6 +229,6 @@ This project is for educational purposes. Feel free to use and modify!
 
 ---
 
-**Current Version**: 0.1.0 (Early Development)
+**Current Version**: 0.2.0 (Collision System Added)
 
-**Last Updated**: 2025-10-24
+**Last Updated**: 2025-10-25

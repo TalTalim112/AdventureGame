@@ -37,6 +37,7 @@ The Player system encapsulates all player-related functionality including moveme
 |----------------|---------|---------|
 | **Input Handling** | `handleInput()` | Convert keyboard state to velocity |
 | **Physics/Movement** | `update(deltaTime)` | Apply velocity to position |
+| **Collision** | `getBounds()`, `setWorldBounds()` | Collision detection and boundary enforcement |
 | **Rendering** | `render(window)` | Draw player to screen |
 | **State Access** | `getPosition()`, `setPosition()` | Query/modify position |
 
@@ -119,6 +120,35 @@ m_velocity = (0.0, 0.0)
 ```
 
 **Important**: This is a *unit vector* (magnitude 1.0) representing direction only. Speed comes from `m_moveSpeed`.
+
+### 4. m_worldBounds (Collision Boundaries)
+
+```cpp
+sf::FloatRect m_worldBounds;
+bool m_hasBounds;
+```
+
+**Purpose**: Defines the area the player cannot leave
+
+**Values**:
+- `m_worldBounds`: Rectangle defining valid play area
+- `m_hasBounds`: Whether boundaries have been set
+
+**Example**:
+```cpp
+// Set boundaries to match window
+m_worldBounds = sf::FloatRect(0, 0, 800, 600);
+m_hasBounds = true;
+
+// Now player cannot move outside (0,0) to (800,600)
+```
+
+**Why separate flag?**
+- Allows boundaries to be optional
+- Player can exist without bounds (for testing)
+- Can enable/disable boundary collision dynamically
+
+**Added in**: Version 0.2.0
 
 ## Method Breakdown
 
@@ -291,17 +321,32 @@ Normalized diagonal movement:
 
 ### update(deltaTime) - Movement Application
 
-**Location**: [src/Player.cpp:68-75](../src/Player.cpp#L68-L75)
+**Location**: [src/Player.cpp:71-93](../src/Player.cpp#L71-L93)
 
 ```cpp
 void Player::update(float deltaTime)
 {
+    // Apply movement
     m_shape.move(
         m_velocity.x * m_moveSpeed * deltaTime,
         m_velocity.y * m_moveSpeed * deltaTime
     );
+
+    // Apply boundary collision if bounds are set
+    if (m_hasBounds)
+    {
+        sf::FloatRect playerBounds = getBounds();
+        if (!Collision::checkWithinBounds(playerBounds, m_worldBounds))
+        {
+            // Clamp player position to stay within bounds
+            sf::Vector2f clampedPos = Collision::clampToBounds(playerBounds, m_worldBounds);
+            m_shape.setPosition(clampedPos);
+        }
+    }
 }
 ```
+
+**New in 0.2.0**: Boundary collision checking
 
 **Movement Formula**:
 
@@ -485,6 +530,108 @@ setPosition(100, 100);  // Position is exactly (100, 100)
 
 // Relative positioning
 move(10, 0);  // Position is (current + 10, current)
+```
+
+### getBounds() - Collision Query
+
+**Location**: [src/Player.cpp:114-117](../src/Player.cpp#L114-L117)
+
+**Added in**: Version 0.2.0
+
+```cpp
+sf::FloatRect Player::getBounds() const
+{
+    return m_shape.getGlobalBounds();
+}
+```
+
+**Purpose**: Get the player's bounding box for collision detection
+
+**Returns**: `sf::FloatRect` with:
+- `left`: X position
+- `top`: Y position
+- `width`: Player width (32 pixels)
+- `height`: Player height (32 pixels)
+
+**Use cases**:
+```cpp
+// Check collision with obstacle
+if (Collision::checkAABB(player.getBounds(), obstacle.getBounds())) {
+    // Collision!
+}
+
+// Check if player is in trigger zone
+if (Collision::checkAABB(player.getBounds(), triggerZone)) {
+    activateTrigger();
+}
+
+// Get player position (alternative to getPosition())
+sf::FloatRect bounds = player.getBounds();
+float centerX = bounds.left + bounds.width / 2;
+float centerY = bounds.top + bounds.height / 2;
+```
+
+**Why const?**
+- Doesn't modify player state
+- Can be called on const references
+- Safe for collision queries
+
+**Future**: When using sprites, this will return the sprite's bounding box
+
+### setWorldBounds(bounds) - Set Collision Boundaries
+
+**Location**: [src/Player.cpp:120-128](../src/Player.cpp#L120-L128)
+
+**Added in**: Version 0.2.0
+
+```cpp
+void Player::setWorldBounds(const sf::FloatRect& bounds)
+{
+    m_worldBounds = bounds;
+    m_hasBounds = true;
+
+    std::cout << "World bounds set: (" << bounds.left << ", " << bounds.top
+              << ") to (" << bounds.left + bounds.width << ", "
+              << bounds.top + bounds.height << ")" << std::endl;
+}
+```
+
+**Purpose**: Define the area the player cannot leave
+
+**Parameters**:
+- `bounds`: Rectangle defining valid play area
+
+**Example**:
+```cpp
+// Constrain player to window
+sf::FloatRect windowBounds(0, 0, 800, 600);
+player.setWorldBounds(windowBounds);
+// Player can now only move within (0,0) to (800,600)
+
+// Constrain to specific area (e.g., a room)
+sf::FloatRect roomBounds(100, 100, 400, 300);
+player.setWorldBounds(roomBounds);
+// Player constrained to room area
+```
+
+**Effect**:
+- Enables boundary collision in `update()`
+- Player automatically clamped to bounds every frame
+- Can be changed at runtime (e.g., entering new room)
+
+**Technical**:
+- Sets `m_hasBounds = true` to enable collision
+- Prints debug message to console
+- Bounds checked every frame in `update()`
+
+**Future Use**:
+```cpp
+// Different bounds for different areas
+if (player.enteringForest()) {
+    player.setWorldBounds(forestBounds);
+} else if (player.enteringTown()) {
+    player.setWorldBounds(townBounds);
+}
 ```
 
 ## Movement System Deep Dive
@@ -799,4 +946,4 @@ Key principles:
 - Delta time for frame-rate independence
 - Separation of concerns (input → physics → rendering)
 
-**Last Updated**: 2025-10-24
+**Last Updated**: 2025-10-25 (Added Collision System - getBounds, setWorldBounds)

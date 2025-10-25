@@ -21,7 +21,7 @@ This document describes the overall architecture and design patterns used in the
          │          Update Phase                   │
          │  - Player Input                         │
          │  - Physics/Movement                     │
-         │  - Collision Detection (future)         │
+         │  - Collision Detection                  │
          │  - Game State Updates (future)          │
          └────────┬────────────────────────────────┘
                   │
@@ -99,7 +99,8 @@ Each class has a single, well-defined purpose:
 
 | Class | Responsibility |
 |-------|---------------|
-| `Player` | Player state, movement, rendering |
+| `Player` | Player state, movement, rendering, boundary collision |
+| `Collision` | Collision detection algorithms (AABB, boundary clamping) |
 | `main()` | Window management, game loop orchestration |
 | (Future) `TileMap` | World/level data and rendering |
 | (Future) `NPC` | NPC behavior and dialogue |
@@ -175,7 +176,56 @@ if (event.type == sf::Event::KeyPressed) {
 - Polling: [src/Player.cpp:32-54](../src/Player.cpp#L32-L54)
 - Events: [src/main.cpp:48-60](../src/main.cpp#L48-L60)
 
-### 3. Movement System
+### 3. Collision System
+
+**Responsibility**: Detecting and responding to collisions between game objects
+
+**Key Components**:
+- `Collision` utility class (static methods)
+- AABB (Axis-Aligned Bounding Box) collision detection
+- Boundary clamping for screen/world limits
+- Foundation for tile and entity collision
+
+**Code Location**: [include/Collision.h](../include/Collision.h), [src/Collision.cpp](../src/Collision.cpp)
+
+**Current Features**:
+- Screen boundary enforcement (player can't leave window)
+- Rectangle-rectangle collision detection
+- Point-in-rectangle testing
+- Collision overlap calculation
+
+**Collision Detection Algorithm (AABB)**:
+```cpp
+// Two rectangles collide if they overlap on BOTH X and Y axes
+bool xOverlap = (rect1.left < rect2.left + rect2.width) &&
+                (rect1.left + rect1.width > rect2.left);
+bool yOverlap = (rect1.top < rect2.top + rect2.height) &&
+                (rect1.top + rect1.height > rect2.top);
+return xOverlap && yOverlap;
+```
+
+**Boundary Clamping**:
+```cpp
+// Keep entity within bounds
+clampedPos.x = std::max(rect.left, bounds.left);
+clampedPos.x = std::min(clampedPos.x, bounds.left + bounds.width - rect.width);
+// Similar for Y axis
+```
+
+**Integration with Player** [src/Player.cpp:79-92](../src/Player.cpp#L79-L92):
+- Player moves normally
+- After movement, check if within bounds
+- If outside, clamp position back to valid area
+- Results in smooth "hard stop" at boundaries
+
+**Future Enhancements**:
+- Tile-based collision (walls, obstacles)
+- Entity-vs-entity collision (NPCs, enemies)
+- Diagonal wall sliding (smooth corner navigation)
+- Trigger zones (area enter/exit events)
+- Collision layers/masks
+
+### 4. Movement System
 
 **Physics Model**: Velocity-based movement with normalization
 
@@ -413,5 +463,5 @@ This document should be updated when:
 - Introducing new design patterns
 - Refactoring major components
 
-**Last Updated**: 2025-10-24
+**Last Updated**: 2025-10-25 (Added Collision System)
 **Next Review**: After implementing tile system
