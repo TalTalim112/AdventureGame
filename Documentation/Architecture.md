@@ -99,10 +99,10 @@ Each class has a single, well-defined purpose:
 
 | Class | Responsibility |
 |-------|---------------|
-| `Player` | Player state, movement, rendering, boundary collision |
+| `Player` | Player state, movement, rendering, collision (boundary & tile) |
 | `Collision` | Collision detection algorithms (AABB, boundary clamping) |
+| `TileMap` | Grid-based world, tile rendering, tile collision detection |
 | `main()` | Window management, game loop orchestration |
-| (Future) `TileMap` | World/level data and rendering |
 | (Future) `NPC` | NPC behavior and dialogue |
 | (Future) `GameState` | Save data, progression tracking |
 
@@ -219,13 +219,81 @@ clampedPos.x = std::min(clampedPos.x, bounds.left + bounds.width - rect.width);
 - Results in smooth "hard stop" at boundaries
 
 **Future Enhancements**:
-- Tile-based collision (walls, obstacles)
 - Entity-vs-entity collision (NPCs, enemies)
-- Diagonal wall sliding (smooth corner navigation)
 - Trigger zones (area enter/exit events)
 - Collision layers/masks
 
-### 4. Movement System
+### 4. TileMap System
+
+**Responsibility**: Grid-based world representation and tile collision
+
+**Key Components**:
+- `TileMap` class for world data
+- Grid-based tile storage (2D array)
+- Multiple tile types (grass, dirt, water, wall, stone)
+- Efficient rendering via vertex arrays
+- Tile-based collision detection
+
+**Code Location**: [include/TileMap.h](../include/TileMap.h), [src/TileMap.cpp](../src/TileMap.cpp)
+
+**Tile Types**:
+```cpp
+enum class TileType {
+    GRASS,   // Walkable
+    DIRT,    // Walkable
+    WATER,   // Non-walkable
+    WALL,    // Non-walkable
+    STONE    // Non-walkable
+};
+```
+
+**Grid Structure**:
+- World divided into uniform grid (e.g., 25x18 tiles)
+- Each tile is 32x32 pixels
+- Tiles stored in 1D vector: `index = y * width + x`
+
+**Rendering Optimization**:
+```cpp
+// All tiles rendered in ONE draw call (very efficient!)
+sf::VertexArray m_vertices;  // 4 vertices per tile
+window.draw(m_vertices);      // Single draw call for entire map
+```
+
+**Tile Collision Algorithm** [src/TileMap.cpp:90-106](../src/TileMap.cpp#L90-L106):
+```cpp
+// Get tiles that rectangle overlaps
+int left = bounds.left / tileSize;
+int right = (bounds.left + bounds.width) / tileSize;
+int top = bounds.top / tileSize;
+int bottom = (bounds.top + bounds.height) / tileSize;
+
+// Check all overlapped tiles
+for (y = top to bottom)
+    for (x = left to right)
+        if (!isWalkable(x, y))
+            return COLLISION
+```
+
+**Wall Sliding Collision** [src/Player.cpp:84-116](../src/Player.cpp#L84-L116):
+- Player tries to move diagonally
+- If blocked, try X-only movement
+- If X blocked, try Y-only movement
+- Allows smooth sliding along walls
+- Example: Right+Up into right wall = slides up
+
+**Integration with Player**:
+- Player holds pointer to TileMap
+- Checks collision every frame after movement
+- Implements wall sliding for smooth navigation
+
+**Future Enhancements**:
+- Load maps from files (JSON/TMX format)
+- Multiple map layers (ground, objects, overhead)
+- Animated tiles (water, lava)
+- Tile properties (slippery ice, conveyor belts)
+- Larger maps with camera scrolling
+
+### 5. Movement System
 
 **Physics Model**: Velocity-based movement with normalization
 
@@ -463,5 +531,5 @@ This document should be updated when:
 - Introducing new design patterns
 - Refactoring major components
 
-**Last Updated**: 2025-10-25 (Added Collision System)
-**Next Review**: After implementing tile system
+**Last Updated**: 2025-10-25 (Added TileMap System - v0.2.1)
+**Next Review**: After implementing camera system

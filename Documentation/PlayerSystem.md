@@ -634,6 +634,101 @@ if (player.enteringForest()) {
 }
 ```
 
+### setTileMap(tileMap) - Enable Tile Collision
+
+**Location**: [src/Player.cpp:157-167](../src/Player.cpp#L157-L167)
+
+**Added in**: Version 0.2.1
+
+```cpp
+void Player::setTileMap(TileMap* tileMap)
+{
+    m_tileMap = tileMap;
+
+    if (m_tileMap != nullptr) {
+        std::cout << "Tile map collision enabled" << std::endl;
+    } else {
+        std::cout << "Tile map collision disabled" << std::endl;
+    }
+}
+```
+
+**Purpose**: Enable tile-based collision detection with a TileMap
+
+**Parameters**:
+- `tileMap`: Pointer to TileMap object (can be nullptr to disable)
+
+**Example**:
+```cpp
+// Create tile map
+TileMap tileMap(25, 18, 32);
+
+// Enable tile collision for player
+player.setTileMap(&tileMap);
+// Player can now collide with walls, water, etc.
+
+// Disable tile collision
+player.setTileMap(nullptr);
+// Player ignores tiles again
+```
+
+**How It Works**:
+- Every frame in `update()`, if `m_tileMap` is set:
+  - Try to move player
+  - Check if new position collides with tiles
+  - If collision, apply wall-sliding logic
+
+**Wall-Sliding Logic** [src/Player.cpp:84-116](../src/Player.cpp#L84-116):
+```cpp
+// After moving, check collision
+if (m_tileMap->checkCollision(getBounds())) {
+    // Try X-only movement
+    setPosition(newX, oldY);
+    bool xValid = !colliding;
+
+    // Try Y-only movement
+    setPosition(oldX, newY);
+    bool yValid = !colliding;
+
+    // Use whichever works
+    if (xValid) slideHorizontally();
+    else if (yValid) slideVertically();
+    else stop();
+}
+```
+
+**Examples**:
+```cpp
+// Scenario 1: Moving right into wall
+Input: Right key
+Movement: (3, 0) pixels
+Collision: YES (hit right wall)
+X-only test: (3, 0) → COLLISION
+Y-only test: (0, 0) → NO COLLISION
+Result: Stop completely
+
+// Scenario 2: Moving diagonally (right+up) into right wall
+Input: Right+Up keys
+Movement: (2.1, -2.1) pixels (normalized diagonal)
+Collision: YES (hit right wall)
+X-only test: (2.1, 0) → COLLISION (wall still blocks)
+Y-only test: (0, -2.1) → NO COLLISION (up is free!)
+Result: Slide up along the wall ✓
+
+// Scenario 3: Moving into corner
+Input: Right+Up keys
+Collision: YES
+X-only test: COLLISION (wall on right)
+Y-only test: COLLISION (wall on top)
+Result: Stop completely (corner = both blocked)
+```
+
+**Benefits**:
+- Smooth wall sliding (no jarring stops)
+- Maintains momentum in free direction
+- Feels natural and responsive
+- Common in 2D games (Zelda, Pokemon, etc.)
+
 ## Movement System Deep Dive
 
 ### Complete Movement Pipeline
@@ -946,4 +1041,4 @@ Key principles:
 - Delta time for frame-rate independence
 - Separation of concerns (input → physics → rendering)
 
-**Last Updated**: 2025-10-25 (Added Collision System - getBounds, setWorldBounds)
+**Last Updated**: 2025-10-25 (Added TileMap Collision - setTileMap, wall sliding - v0.2.1)

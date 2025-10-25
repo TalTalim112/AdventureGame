@@ -10,8 +10,12 @@ A 2D top-down adventure game inspired by Undertale and Stardew Valley, built wit
 - ✅ Delta time for frame-rate independent movement
 - ✅ Collision detection system (AABB)
 - ✅ Boundary enforcement (player stays on screen)
+- ✅ **Tile-based world map system** (grid-based levels)
+- ✅ **Multiple tile types** (grass, dirt, water, walls, stone)
+- ✅ **Tile-based collision** (walls, water are solid)
+- ✅ **Wall-sliding collision** (smooth diagonal movement)
 - ✅ Clean, modular code structure
-- ✅ Comprehensive documentation (~4,700 lines)
+- ✅ Comprehensive documentation (~6,000 lines)
 
 ## Project Structure
 
@@ -229,6 +233,6 @@ This project is for educational purposes. Feel free to use and modify!
 
 ---
 
-**Current Version**: 0.2.0 (Collision System Added)
+**Current Version**: 0.2.1 (Tile-Based World Map)
 
 **Last Updated**: 2025-10-25
