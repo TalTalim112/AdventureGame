@@ -24,6 +24,7 @@ set(SOURCES
     src/main.cpp
     src/Player.cpp
     src/Collision.cpp
+    src/TileMap.cpp
 )
 
 # Create the executable

@@ -11,6 +11,7 @@
 #include <SFML/Graphics.hpp>
 #include <iostream>
 #include "Player.h"
+#include "TileMap.h"
 
 int main()
 {
@@ -21,12 +22,41 @@ int main()
     // Limit frame rate to 60 FPS for smooth gameplay
     window.setFramerateLimit(60);
 
-    // Create the player at the center of the screen
-    Player player(400.0f - 16.0f, 300.0f - 16.0f);  // Subtract half size to center it
+    // Create a tile map (25 tiles wide, 18 tiles tall, 32 pixels per tile = 800x576)
+    TileMap tileMap(25, 18, 32);
 
-    // Set world boundaries (player can't leave the window)
-    sf::FloatRect worldBounds(0.0f, 0.0f, 800.0f, 600.0f);
-    player.setWorldBounds(worldBounds);
+    // Create a simple test level with walls around the edges
+    for (int y = 0; y < 18; y++) {
+        for (int x = 0; x < 25; x++) {
+            // Create border walls
+            if (x == 0 || x == 24 || y == 0 || y == 17) {
+                tileMap.setTile(x, y, TileType::WALL);
+            }
+            // Create some obstacles in the middle
+            else if ((x == 12 && y > 4 && y < 14) ||  // Vertical wall
+                     (y == 9 && x > 6 && x < 12)) {    // Horizontal wall
+                tileMap.setTile(x, y, TileType::WALL);
+            }
+            // Create a water pond
+            else if (x >= 18 && x <= 20 && y >= 10 && y <= 12) {
+                tileMap.setTile(x, y, TileType::WATER);
+            }
+            // Create a dirt path
+            else if (x >= 5 && x <= 7 && y >= 5 && y <= 15) {
+                tileMap.setTile(x, y, TileType::DIRT);
+            }
+            // Everything else is grass (default)
+        }
+    }
+
+    // Create the player in a safe location (tile 3, 3 = 96, 96 pixels)
+    Player player(96.0f, 96.0f);  // Top-left area, away from obstacles
+
+    // Set world boundaries to match the tile map
+    player.setWorldBounds(tileMap.getBounds());
+
+    // Enable tile-based collision
+    player.setTileMap(&tileMap);
 
     // Clock for delta time calculation
     // Delta time = time since last frame, makes movement smooth and consistent
@@ -72,10 +102,11 @@ int main()
 
         // ===== RENDER =====
         // Clear the screen with a background color
-        window.clear(sf::Color(34, 139, 34));  // Forest green background (like grass!)
+        window.clear(sf::Color::Black);
 
-        // Draw everything
-        player.render(window);
+        // Draw everything (in order: back to front)
+        tileMap.render(window);  // Draw tile map first (background)
+        player.render(window);   // Draw player on top
 
         // Display everything we just drew
         window.display();

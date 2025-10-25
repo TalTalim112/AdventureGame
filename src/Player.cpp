@@ -6,6 +6,7 @@
 
 #include "Player.h"
 #include "Collision.h"
+#include "TileMap.h"
 #include <iostream>
 #include <cmath>
 
@@ -13,7 +14,8 @@
 Player::Player(float startX, float startY)
     : m_moveSpeed(200.0f),  // 200 pixels per second
       m_velocity(0.0f, 0.0f),
-      m_hasBounds(false)   // No boundaries set by default
+      m_hasBounds(false),   // No boundaries set by default
+      m_tileMap(nullptr)    // No tile map by default
 {
     // Set up the player's visual appearance
     m_shape.setSize(sf::Vector2f(32.0f, 32.0f));  // 32x32 pixel square
@@ -70,11 +72,48 @@ void Player::handleInput()
 // Update the player's state
 void Player::update(float deltaTime)
 {
+    // Store old position for collision response
+    sf::Vector2f oldPosition = m_shape.getPosition();
+
     // Move the player based on velocity and speed
     // deltaTime makes movement frame-rate independent
     // (same speed on fast and slow computers)
     m_shape.move(m_velocity.x * m_moveSpeed * deltaTime,
                  m_velocity.y * m_moveSpeed * deltaTime);
+
+    // Check tile-based collision if tile map is set
+    if (m_tileMap != nullptr)
+    {
+        if (m_tileMap->checkCollision(getBounds()))
+        {
+            // Collision detected! Try sliding along walls
+
+            sf::Vector2f newPosition = m_shape.getPosition();
+
+            // First, try keeping X movement and canceling Y
+            m_shape.setPosition(newPosition.x, oldPosition.y);
+            bool xValid = !m_tileMap->checkCollision(getBounds());
+
+            // Then, try keeping Y movement and canceling X
+            m_shape.setPosition(oldPosition.x, newPosition.y);
+            bool yValid = !m_tileMap->checkCollision(getBounds());
+
+            // Apply the best sliding option
+            if (xValid && yValid) {
+                // Both axes are individually valid, use X (arbitrary choice)
+                m_shape.setPosition(newPosition.x, oldPosition.y);
+            } else if (xValid) {
+                // Only X movement is valid, slide along wall horizontally
+                m_shape.setPosition(newPosition.x, oldPosition.y);
+            } else if (yValid) {
+                // Only Y movement is valid, slide along wall vertically
+                m_shape.setPosition(oldPosition.x, newPosition.y);
+            } else {
+                // Neither works, stop completely
+                m_shape.setPosition(oldPosition);
+            }
+        }
+    }
 
     // Apply boundary collision if bounds are set
     if (m_hasBounds)
@@ -125,4 +164,16 @@ void Player::setWorldBounds(const sf::FloatRect& bounds)
     std::cout << "World bounds set: (" << bounds.left << ", " << bounds.top
               << ") to (" << bounds.left + bounds.width << ", "
               << bounds.top + bounds.height << ")" << std::endl;
+}
+
+// Set tile map for tile-based collision
+void Player::setTileMap(TileMap* tileMap)
+{
+    m_tileMap = tileMap;
+
+    if (m_tileMap != nullptr) {
+        std::cout << "Tile map collision enabled" << std::endl;
+    } else {
+        std::cout << "Tile map collision disabled" << std::endl;
+    }
 }

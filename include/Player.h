@@ -16,6 +16,9 @@
 
 #include <SFML/Graphics.hpp>
 
+// Forward declaration to avoid circular dependency
+class TileMap;
+
 class Player
 {
 public:
@@ -44,6 +47,9 @@ public:
     // Set world boundaries (player can't leave these bounds)
     void setWorldBounds(const sf::FloatRect& bounds);
 
+    // Set tile map for tile-based collision (optional)
+    void setTileMap(TileMap* tileMap);
+
 private:
     // Visual representation of the player
     // For now it's a rectangle, but we can easily swap for a sprite later
@@ -58,6 +64,9 @@ private:
     // World boundaries (player stays within these bounds)
     sf::FloatRect m_worldBounds;
     bool m_hasBounds;  // Whether boundaries are set
+
+    // Tile map for tile-based collision (optional, can be nullptr)
+    TileMap* m_tileMap;
 };
 
 #endif // PLAYER_H
