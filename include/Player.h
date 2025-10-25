@@ -44,6 +44,9 @@ public:
     // Get the player's bounding box for collision detection
     sf::FloatRect getBounds() const;
 
+    // Get the player's center position (useful for camera targeting)
+    sf::Vector2f getCenter() const;
+
     // Set world boundaries (player can't leave these bounds)
     void setWorldBounds(const sf::FloatRect& bounds);
 

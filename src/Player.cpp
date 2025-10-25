@@ -155,6 +155,14 @@ sf::FloatRect Player::getBounds() const
     return m_shape.getGlobalBounds();
 }
 
+// Get the player's center position
+sf::Vector2f Player::getCenter() const
+{
+    sf::FloatRect bounds = m_shape.getGlobalBounds();
+    return sf::Vector2f(bounds.left + bounds.width * 0.5f,
+                       bounds.top + bounds.height * 0.5f);
+}
+
 // Set world boundaries that the player can't leave
 void Player::setWorldBounds(const sf::FloatRect& bounds)
 {

@@ -12,6 +12,7 @@
 #include <iostream>
 #include "Player.h"
 #include "TileMap.h"
+#include "Camera.h"
 
 int main()
 {
@@ -58,6 +59,13 @@ int main()
     // Enable tile-based collision
     player.setTileMap(&tileMap);
 
+    // Create camera system
+    Camera camera(800.0f, 600.0f);  // Match window size
+    camera.setWorldBounds(tileMap.getBounds());  // Prevent camera from showing outside world
+    camera.setDeadzone(120.0f, 90.0f);  // Deadzone: 120x90 pixels (comfortable movement area)
+    camera.setLerpSpeed(0.15f);  // Smooth camera movement
+    camera.setPosition(player.getCenter());  // Start camera on player
+
     // Clock for delta time calculation
     // Delta time = time since last frame, makes movement smooth and consistent
     sf::Clock clock;
@@ -100,9 +108,15 @@ int main()
         player.handleInput();
         player.update(deltaTime);
 
+        // Update camera to follow player
+        camera.update(player.getCenter(), deltaTime);
+
         // ===== RENDER =====
         // Clear the screen with a background color
         window.clear(sf::Color::Black);
+
+        // Set the camera view for rendering
+        window.setView(camera.getView());
 
         // Draw everything (in order: back to front)
         tileMap.render(window);  // Draw tile map first (background)
