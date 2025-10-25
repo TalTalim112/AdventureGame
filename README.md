@@ -2,7 +2,7 @@
 
 A 2D top-down adventure game inspired by Undertale and Stardew Valley, built with C++ and SFML.
 
-## Features (Current)
+## Features (Current - v0.2.2)
 
 - ✅ Game window with 60 FPS
 - ✅ Controllable player character (green square)
@@ -10,12 +10,15 @@ A 2D top-down adventure game inspired by Undertale and Stardew Valley, built wit
 - ✅ Delta time for frame-rate independent movement
 - ✅ Collision detection system (AABB)
 - ✅ Boundary enforcement (player stays on screen)
-- ✅ **Tile-based world map system** (grid-based levels)
-- ✅ **Multiple tile types** (grass, dirt, water, walls, stone)
-- ✅ **Tile-based collision** (walls, water are solid)
-- ✅ **Wall-sliding collision** (smooth diagonal movement)
+- ✅ Tile-based world map system (grid-based levels)
+- ✅ Multiple tile types (grass, dirt, water, walls, stone)
+- ✅ Tile-based collision (walls, water are solid)
+- ✅ Wall-sliding collision (smooth diagonal movement)
+- ✅ **Camera system with smooth following** (deadzone + lerp)
+- ✅ **Viewport scrolling** (camera follows player through world)
+- ✅ **World bounds enforcement** (camera never shows outside map)
 - ✅ Clean, modular code structure
-- ✅ Comprehensive documentation (~6,000 lines)
+- ✅ Comprehensive documentation (~7,000 lines)
 
 ## Project Structure
 

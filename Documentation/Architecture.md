@@ -102,6 +102,7 @@ Each class has a single, well-defined purpose:
 | `Player` | Player state, movement, rendering, collision (boundary & tile) |
 | `Collision` | Collision detection algorithms (AABB, boundary clamping) |
 | `TileMap` | Grid-based world, tile rendering, tile collision detection |
+| `Camera` | View management, following player, world bounds enforcement |
 | `main()` | Window management, game loop orchestration |
 | (Future) `NPC` | NPC behavior and dialogue |
 | (Future) `GameState` | Save data, progression tracking |
@@ -291,9 +292,118 @@ for (y = top to bottom)
 - Multiple map layers (ground, objects, overhead)
 - Animated tiles (water, lava)
 - Tile properties (slippery ice, conveyor belts)
-- Larger maps with camera scrolling
 
-### 5. Movement System
+### 5. Camera System
+
+**Responsibility**: Managing viewport and following player through the world
+
+**Key Components**:
+- `Camera` class for view management
+- Deadzone system for smooth following
+- World bounds clamping to prevent showing outside map
+- Smooth lerp (interpolation) for natural camera movement
+- View transformation for rendering
+
+**Code Location**: [include/Camera.h](../include/Camera.h), [src/Camera.cpp](../src/Camera.cpp)
+
+**Camera Features**:
+
+1. **Deadzone System**:
+   - Player can move within a rectangle (deadzone) without moving camera
+   - Only when player exits deadzone does camera start following
+   - Default: 120x90 pixel deadzone (configurable)
+   - Reduces camera "jitter" during small movements
+
+2. **Smooth Lerping**:
+   ```cpp
+   // Smooth interpolation toward target
+   position += (target - position) * lerpSpeed * deltaTime
+   ```
+   - Creates natural, professional camera feel
+   - Default lerp speed: 0.15 (configurable)
+   - Prevents jarring instant camera snaps
+
+3. **World Bounds Clamping**:
+   - Camera cannot show areas outside the world
+   - Ensures viewport stays within map boundaries
+   - Handles edge cases (world smaller than viewport)
+
+   ```cpp
+   // Clamp camera so viewport stays in world
+   minX = worldBounds.left + viewportWidth/2
+   maxX = worldBounds.right - viewportWidth/2
+   camera.x = clamp(camera.x, minX, maxX)
+   ```
+
+4. **Coordinate Conversion**:
+   - World coordinates: actual game positions (e.g., player at 500, 300)
+   - Screen coordinates: pixels on screen (e.g., player drawn at 400, 300)
+   - Camera handles conversion automatically
+
+**Camera Update Flow** [src/Camera.cpp:14-27](../src/Camera.cpp#L14-L27):
+```
+1. Apply deadzone logic to target position
+   → Determine if camera should move
+
+2. Smooth lerp toward desired position
+   → position += (desired - position) * lerpSpeed
+
+3. Clamp to world bounds
+   → Ensure viewport stays within map
+
+4. Update SFML view
+   → Set view center to camera position
+```
+
+**Integration with Rendering** [src/main.cpp:118-119](../src/main.cpp#L118-L119):
+```cpp
+// Set camera view before rendering
+window.setView(camera.getView());
+
+// All subsequent draws use camera coordinates
+tileMap.render(window);
+player.render(window);
+```
+
+**Usage Example**:
+```cpp
+// Create camera matching window size
+Camera camera(800.0f, 600.0f);
+
+// Configure behavior
+camera.setWorldBounds(tileMap.getBounds());
+camera.setDeadzone(120.0f, 90.0f);
+camera.setLerpSpeed(0.15f);
+
+// Initialize position
+camera.setPosition(player.getCenter());
+
+// Game loop
+while (running) {
+    // Update camera to follow player
+    camera.update(player.getCenter(), deltaTime);
+
+    // Apply camera view
+    window.setView(camera.getView());
+
+    // Render (now in camera space)
+    render();
+}
+```
+
+**Why Deadzone + Lerp?**:
+- **Without deadzone**: Camera moves for every tiny player movement (feels shaky)
+- **Without lerp**: Camera snaps instantly to target (feels robotic)
+- **With both**: Professional, smooth camera feel like AAA games
+
+**Future Enhancements**:
+- Camera shake effects (hits, explosions)
+- Smooth zoom in/out
+- Look-ahead offset (camera ahead of movement direction)
+- Camera triggers/rails for cinematic moments
+- Multiple camera modes (follow, fixed, rail-based)
+
+### 6. Movement System
 
 **Physics Model**: Velocity-based movement with normalization
 
@@ -531,5 +641,5 @@ This document should be updated when:
 - Introducing new design patterns
 - Refactoring major components
 
-**Last Updated**: 2025-10-25 (Added TileMap System - v0.2.1)
-**Next Review**: After implementing camera system
+**Last Updated**: 2025-10-25 (Added Camera System - v0.2.2)
+**Next Review**: After implementing NPC or inventory system
