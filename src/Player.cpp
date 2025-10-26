@@ -12,7 +12,9 @@
 
 // Constructor - initialize the player
 Player::Player(float startX, float startY)
-    : m_moveSpeed(200.0f),  // 200 pixels per second
+    : m_moveSpeed(200.0f),  // 200 pixels per second (walking)
+      m_runSpeed(350.0f),   // 350 pixels per second (running)
+      m_isRunning(false),   // Not running by default
       m_velocity(0.0f, 0.0f),
       m_hasBounds(false),   // No boundaries set by default
       m_tileMap(nullptr)    // No tile map by default
@@ -30,6 +32,10 @@ void Player::handleInput()
 {
     // Reset velocity each frame
     m_velocity = sf::Vector2f(0.0f, 0.0f);
+
+    // Check if SHIFT is held for running
+    m_isRunning = sf::Keyboard::isKeyPressed(sf::Keyboard::LShift) ||
+                  sf::Keyboard::isKeyPressed(sf::Keyboard::RShift);
 
     // Check which keys are pressed and set velocity accordingly
     // We use isKeyPressed (not events) for smooth continuous movement
@@ -75,11 +81,14 @@ void Player::update(float deltaTime)
     // Store old position for collision response
     sf::Vector2f oldPosition = m_shape.getPosition();
 
+    // Choose speed based on running state
+    float currentSpeed = m_isRunning ? m_runSpeed : m_moveSpeed;
+
     // Move the player based on velocity and speed
     // deltaTime makes movement frame-rate independent
     // (same speed on fast and slow computers)
-    m_shape.move(m_velocity.x * m_moveSpeed * deltaTime,
-                 m_velocity.y * m_moveSpeed * deltaTime);
+    m_shape.move(m_velocity.x * currentSpeed * deltaTime,
+                 m_velocity.y * currentSpeed * deltaTime);
 
     // Check tile-based collision if tile map is set
     if (m_tileMap != nullptr)

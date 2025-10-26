@@ -59,7 +59,9 @@ private:
     sf::RectangleShape m_shape;
 
     // Player stats
-    float m_moveSpeed;      // How fast the player moves
+    float m_moveSpeed;       // Base walking speed
+    float m_runSpeed;        // Running speed (when SHIFT held)
+    bool m_isRunning;        // Whether player is currently running
 
     // Movement direction for this frame
     sf::Vector2f m_velocity;

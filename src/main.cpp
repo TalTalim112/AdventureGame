@@ -10,9 +10,12 @@
 
 #include <SFML/Graphics.hpp>
 #include <iostream>
+#include <vector>
 #include "Player.h"
 #include "TileMap.h"
 #include "Camera.h"
+#include "NPC.h"
+#include "DialogueUI.h"
 
 int main()
 {
@@ -23,35 +26,77 @@ int main()
     // Limit frame rate to 60 FPS for smooth gameplay
     window.setFramerateLimit(60);
 
-    // Create a tile map (25 tiles wide, 18 tiles tall, 32 pixels per tile = 800x576)
-    TileMap tileMap(25, 18, 32);
+    // Create a larger, decorated tile map (40x30 tiles = 1280x960 pixels)
+    TileMap tileMap(40, 30, 32);
 
-    // Create a simple test level with walls around the edges
-    for (int y = 0; y < 18; y++) {
-        for (int x = 0; x < 25; x++) {
-            // Create border walls
-            if (x == 0 || x == 24 || y == 0 || y == 17) {
+    // Create a decorated level with variety
+    for (int y = 0; y < 30; y++) {
+        for (int x = 0; x < 40; x++) {
+            // ===== BORDER WALLS =====
+            if (x == 0 || x == 39 || y == 0 || y == 29) {
                 tileMap.setTile(x, y, TileType::WALL);
             }
-            // Create some obstacles in the middle
-            else if ((x == 12 && y > 4 && y < 14) ||  // Vertical wall
-                     (y == 9 && x > 6 && x < 12)) {    // Horizontal wall
-                tileMap.setTile(x, y, TileType::WALL);
-            }
-            // Create a water pond
-            else if (x >= 18 && x <= 20 && y >= 10 && y <= 12) {
-                tileMap.setTile(x, y, TileType::WATER);
-            }
-            // Create a dirt path
-            else if (x >= 5 && x <= 7 && y >= 5 && y <= 15) {
+
+            // ===== DIRT PATHS =====
+            // Main horizontal path
+            else if (y == 10 && x >= 1 && x <= 38) {
                 tileMap.setTile(x, y, TileType::DIRT);
             }
+            // Vertical path connecting to horizontal
+            else if (x == 20 && y >= 1 && y <= 28) {
+                tileMap.setTile(x, y, TileType::DIRT);
+            }
+            // Small side path
+            else if (y == 20 && x >= 20 && x <= 30) {
+                tileMap.setTile(x, y, TileType::DIRT);
+            }
+
+            // ===== WATER FEATURES =====
+            // Lake in top-right
+            else if (x >= 28 && x <= 35 && y >= 3 && y <= 8) {
+                tileMap.setTile(x, y, TileType::WATER);
+            }
+            // Small pond bottom-left
+            else if (x >= 5 && x <= 8 && y >= 22 && y <= 25) {
+                tileMap.setTile(x, y, TileType::WATER);
+            }
+
+            // ===== STONE/ROCK FEATURES =====
+            // Rock formation top-left
+            else if (x >= 3 && x <= 5 && y >= 3 && y <= 5) {
+                tileMap.setTile(x, y, TileType::STONE);
+            }
+            // Stone path accent near water
+            else if (x >= 27 && x <= 27 && y >= 9 && y <= 9) {
+                tileMap.setTile(x, y, TileType::STONE);
+            }
+
+            // ===== BUILDING/WALL STRUCTURES =====
+            // Small house outline (bottom-right)
+            else if ((x >= 32 && x <= 37 && (y == 22 || y == 27)) ||
+                     (y >= 22 && y <= 27 && (x == 32 || x == 37))) {
+                tileMap.setTile(x, y, TileType::WALL);
+            }
+            // Leave door opening
+            else if (x == 32 && y == 24) {
+                tileMap.setTile(x, y, TileType::DIRT);
+            }
+
+            // ===== MORE DIRT ACCENTS =====
+            // Random dirt patches for variety
+            else if ((x >= 10 && x <= 12 && y >= 5 && y <= 6) ||
+                     (x >= 15 && x <= 16 && y >= 15 && y <= 16) ||
+                     (x >= 25 && x <= 26 && y >= 12 && y <= 13)) {
+                tileMap.setTile(x, y, TileType::DIRT);
+            }
+
             // Everything else is grass (default)
         }
     }
 
-    // Create the player in a safe location (tile 3, 3 = 96, 96 pixels)
-    Player player(96.0f, 96.0f);  // Top-left area, away from obstacles
+    // Create the player in a safe location on the horizontal dirt path
+    // Tile (8, 10) = (8*32, 10*32) = (256, 320) pixels - on the dirt path
+    Player player(256.0f, 320.0f);  // On horizontal dirt path, safe area
 
     // Set world boundaries to match the tile map
     player.setWorldBounds(tileMap.getBounds());
@@ -66,16 +111,53 @@ int main()
     camera.setLerpSpeed(0.15f);  // Smooth camera movement
     camera.setPosition(player.getCenter());  // Start camera on player
 
+    // Create NPCs with dialogue - each with different colors
+    std::vector<NPC> npcs;
+
+    // NPC 1: Friendly villager near spawn (CYAN/Light Blue)
+    NPC villager(480.0f, 320.0f, "Villager", sf::Color::Cyan);
+    villager.setDialogue("Hello traveler! Welcome to our village. Press SHIFT to run!");
+    npcs.push_back(villager);
+
+    // NPC 2: Merchant with choice dialogue (YELLOW/Gold)
+    NPC merchant(640.0f, 160.0f, "Merchant", sf::Color::Yellow);
+    std::vector<NPC::DialogueChoice> merchantChoices;
+    merchantChoices.push_back({"Yes, please!", "Wonderful! Here are some supplies for your journey!"});
+    merchantChoices.push_back({"No, thank you.", "Alright, come back if you need anything!"});
+    merchant.setDialogueWithChoices("Would you like to buy something?", merchantChoices);
+    npcs.push_back(merchant);
+
+    // NPC 3: Guard near the house (RED)
+    NPC guard(1088.0f, 768.0f, "Guard", sf::Color::Red);
+    std::vector<NPC::DialogueChoice> guardChoices;
+    guardChoices.push_back({"I'm just exploring.", "Ah, a wanderer! Be careful out there!"});
+    guardChoices.push_back({"I'm looking for treasure!", "Treasure, eh! Try checking near the lake!"});
+    guard.setDialogueWithChoices("What brings you here, stranger?", guardChoices);
+    npcs.push_back(guard);
+
+    // Create dialogue UI
+    DialogueUI dialogueUI(800.0f, 600.0f);
+
+    // Dialogue state tracking
+    NPC* currentNPC = nullptr;
+    int lastChoiceIndex = -1;
+
     // Clock for delta time calculation
     // Delta time = time since last frame, makes movement smooth and consistent
     sf::Clock clock;
 
     std::cout << "==================================" << std::endl;
-    std::cout << "  Adventure Game Started!" << std::endl;
+    std::cout << "  Adventure Game v0.3.0" << std::endl;
     std::cout << "==================================" << std::endl;
     std::cout << "Controls:" << std::endl;
     std::cout << "  WASD or Arrow Keys - Move" << std::endl;
+    std::cout << "  SHIFT - Run (faster movement)" << std::endl;
+    std::cout << "  E - Talk to NPCs" << std::endl;
+    std::cout << "  Arrow Up/Down or W/S - Choose dialogue option" << std::endl;
+    std::cout << "  ENTER/E/SPACE - Confirm choice / Close dialogue" << std::endl;
     std::cout << "  ESC - Quit" << std::endl;
+    std::cout << "==================================" << std::endl;
+    std::cout << "NPCs: " << npcs.size() << " characters in the world" << std::endl;
     std::cout << "==================================" << std::endl;
 
     // Main game loop - this runs until the window is closed
@@ -98,18 +180,70 @@ int main()
             {
                 if (event.key.code == sf::Keyboard::Escape)
                     window.close();
+
+                // Handle E key for NPC interaction (only when not in dialogue)
+                if (event.key.code == sf::Keyboard::E && !dialogueUI.isOpen())
+                {
+                    // Check if player is near any NPC
+                    for (auto& npc : npcs)
+                    {
+                        if (npc.canInteract(player.getBounds()))
+                        {
+                            currentNPC = &npc;
+                            // Show appropriate dialogue
+                            if (npc.hasChoices())
+                            {
+                                dialogueUI.showDialogueWithChoices(
+                                    npc.getName(),
+                                    npc.getDialoguePrompt(),
+                                    npc.getChoices()
+                                );
+                            }
+                            else
+                            {
+                                dialogueUI.showDialogue(npc.getName(), npc.getDialogue());
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Handle dialogue UI input
+            if (dialogueUI.isOpen())
+            {
+                int choiceIndex = dialogueUI.handleInput(event);
+                // If player made a choice
+                if (choiceIndex >= 0 && currentNPC != nullptr)
+                {
+                    // Show NPC's response
+                    const auto& choices = currentNPC->getChoices();
+                    if (choiceIndex < (int)choices.size())
+                    {
+                        dialogueUI.showResponse(currentNPC->getName(),
+                                               choices[choiceIndex].responseText);
+                        lastChoiceIndex = choiceIndex;
+                    }
+                }
             }
         }
 
         // ===== UPDATE =====
         // Update game logic here
 
-        // Handle player input and update player
-        player.handleInput();
-        player.update(deltaTime);
+        // Only allow player movement when dialogue is closed
+        if (!dialogueUI.isOpen())
+        {
+            player.handleInput();
+            player.update(deltaTime);
+            camera.update(player.getCenter(), deltaTime);
+        }
 
-        // Update camera to follow player
-        camera.update(player.getCenter(), deltaTime);
+        // Update NPCs
+        for (auto& npc : npcs)
+        {
+            npc.update(deltaTime);
+        }
 
         // ===== RENDER =====
         // Clear the screen with a background color
@@ -120,7 +254,17 @@ int main()
 
         // Draw everything (in order: back to front)
         tileMap.render(window);  // Draw tile map first (background)
+
+        // Draw NPCs
+        for (auto& npc : npcs)
+        {
+            npc.render(window);
+        }
+
         player.render(window);   // Draw player on top
+
+        // Draw UI (dialogue) in screen space (not world space)
+        dialogueUI.render(window, camera.getView());
 
         // Display everything we just drew
         window.display();

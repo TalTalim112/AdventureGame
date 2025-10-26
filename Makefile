@@ -17,10 +17,10 @@ BUILD_DIR = build
 INCLUDE_DIR = include
 
 # Source files
-SOURCES = $(SRC_DIR)/main.cpp $(SRC_DIR)/Player.cpp $(SRC_DIR)/Collision.cpp $(SRC_DIR)/TileMap.cpp
+SOURCES = $(SRC_DIR)/main.cpp $(SRC_DIR)/Player.cpp $(SRC_DIR)/Collision.cpp $(SRC_DIR)/TileMap.cpp $(SRC_DIR)/Camera.cpp $(SRC_DIR)/NPC.cpp $(SRC_DIR)/DialogueUI.cpp
 
 # Object files (in build directory)
-OBJECTS = $(BUILD_DIR)/main.o $(BUILD_DIR)/Player.o $(BUILD_DIR)/Collision.o $(BUILD_DIR)/TileMap.o
+OBJECTS = $(BUILD_DIR)/main.o $(BUILD_DIR)/Player.o $(BUILD_DIR)/Collision.o $(BUILD_DIR)/TileMap.o $(BUILD_DIR)/Camera.o $(BUILD_DIR)/NPC.o $(BUILD_DIR)/DialogueUI.o
 
 # Output executable
 TARGET = $(BUILD_DIR)/AdventureGame
