@@ -4,162 +4,177 @@
 DialogueUI::DialogueUI(float windowWidth, float windowHeight)
     : m_windowWidth(windowWidth)
     , m_windowHeight(windowHeight)
+    , m_fontLoaded(false)
     , m_isOpen(false)
     , m_hasChoices(false)
     , m_selectedChoice(0)
     , m_numChoices(0)
+    , m_currentLineIndex(0)
 {
-    // Create dialogue box (bottom of screen, 80% width, 30% height)
-    float boxWidth = windowWidth * 0.8f;
-    float boxHeight = windowHeight * 0.3f;
+    // Create dialogue box (bottom of screen, 90% width, 25% height)
+    float boxWidth = windowWidth * 0.9f;
+    float boxHeight = windowHeight * 0.25f;
     float boxX = (windowWidth - boxWidth) / 2.0f;
     float boxY = windowHeight - boxHeight - 20.0f;
 
     m_dialogueBox.setSize(sf::Vector2f(boxWidth, boxHeight));
     m_dialogueBox.setPosition(boxX, boxY);
-    m_dialogueBox.setFillColor(sf::Color(20, 20, 40, 230));  // Dark blue, semi-transparent
-    m_dialogueBox.setOutlineThickness(3.0f);
+    m_dialogueBox.setFillColor(sf::Color(20, 20, 40, 240));  // Dark blue, mostly opaque
+    m_dialogueBox.setOutlineThickness(4.0f);
     m_dialogueBox.setOutlineColor(sf::Color::White);
 
-    // Note: SFML doesn't include a default font, but we'll use built-in rendering
-    // In a real game, you'd load a font file. For now, we'll use simple text.
+    // Try to load default font (will use fallback if fails)
+    loadFont("assets/fonts/default.ttf");
 
-    setupText();
-
-    std::cout << "DialogueUI initialized" << std::endl;
-}
-
-void DialogueUI::setupText() {
-    // Setup name text (top-left of dialogue box)
-    m_nameText.setCharacterSize(20);
+    // Setup text elements
+    m_nameText.setFont(m_font);
+    m_nameText.setCharacterSize(24);
     m_nameText.setFillColor(sf::Color::Yellow);
-    m_nameText.setPosition(m_dialogueBox.getPosition().x + 20,
-                           m_dialogueBox.getPosition().y + 10);
+    m_nameText.setPosition(boxX + 20, boxY + 10);
 
-    // Setup dialogue text
-    m_dialogueText.setCharacterSize(16);
+    m_dialogueText.setFont(m_font);
+    m_dialogueText.setCharacterSize(20);
     m_dialogueText.setFillColor(sf::Color::White);
-    m_dialogueText.setPosition(m_dialogueBox.getPosition().x + 20,
-                               m_dialogueBox.getPosition().y + 45);
+    m_dialogueText.setPosition(boxX + 20, boxY + 50);
 
     // Setup choice selector (highlight box)
-    m_choiceSelector.setSize(sf::Vector2f(400, 25));
-    m_choiceSelector.setFillColor(sf::Color(100, 100, 150, 100));
-    m_choiceSelector.setOutlineThickness(2.0f);
+    m_choiceSelector.setSize(sf::Vector2f(150, 35));
+    m_choiceSelector.setFillColor(sf::Color(255, 255, 0, 80));  // Yellow transparent
+    m_choiceSelector.setOutlineThickness(3.0f);
     m_choiceSelector.setOutlineColor(sf::Color::Yellow);
+
+    std::cout << "[DialogueUI] Initialized (Font loaded: " << (m_fontLoaded ? "yes" : "no - using default") << ")" << std::endl;
 }
 
-void DialogueUI::showDialogue(const std::string& npcName, const std::string& text) {
+bool DialogueUI::loadFont(const std::string& fontPath) {
+    if (m_font.loadFromFile(fontPath)) {
+        m_fontLoaded = true;
+        std::cout << "[DialogueUI] Font loaded: " << fontPath << std::endl;
+        return true;
+    }
+
+    // Fallback: Try to use system default font
+    std::cout << "[DialogueUI] Could not load " << fontPath << ", using system default" << std::endl;
+
+    // SFML requires a font file, so we'll use a minimal fallback
+    // In a real game, you'd bundle a font file
+    m_fontLoaded = false;
+    return false;
+}
+
+void DialogueUI::setDialogueLines(const std::string& npcName, const std::vector<std::string>& lines) {
     m_isOpen = true;
     m_hasChoices = false;
+    m_npcName = npcName;
+    m_dialogueLines = lines;
+    m_currentLineIndex = 0;
     m_choiceTexts.clear();
 
     m_nameText.setString(npcName);
-    m_dialogueText.setString(wrapText(text, m_dialogueBox.getSize().x - 40));
+    updateDialogueText();
 
-    std::cout << "Dialogue opened: " << npcName << " - " << text << std::endl;
+    std::cout << "[Dialogue] " << npcName << " speaking (" << lines.size() << " lines)" << std::endl;
 }
 
-void DialogueUI::showDialogueWithChoices(const std::string& npcName,
+void DialogueUI::setDialogueWithChoices(const std::string& npcName,
                                          const std::string& prompt,
-                                         const std::vector<NPC::DialogueChoice>& choices) {
+                                         const std::vector<std::string>& choices) {
     m_isOpen = true;
     m_hasChoices = true;
+    m_npcName = npcName;
     m_selectedChoice = 0;
     m_numChoices = choices.size();
     m_choiceTexts.clear();
+    m_choiceResponses.clear();
 
     m_nameText.setString(npcName);
-    m_dialogueText.setString(wrapText(prompt, m_dialogueBox.getSize().x - 40));
+    m_dialogueText.setString(prompt);
 
-    // Create text objects for each choice
-    float choiceStartY = m_dialogueBox.getPosition().y + m_dialogueBox.getSize().y - 100;
+    // Create horizontal choice layout
+    float startX = m_dialogueBox.getPosition().x + 40;
+    float choiceY = m_dialogueBox.getPosition().y + m_dialogueBox.getSize().y - 60;
+    float spacing = 180.0f;
+
     for (size_t i = 0; i < choices.size(); i++) {
         sf::Text choiceText;
-        choiceText.setCharacterSize(16);
-        choiceText.setFillColor(sf::Color::White);
-        choiceText.setString("> " + choices[i].text);
-        choiceText.setPosition(m_dialogueBox.getPosition().x + 40,
-                              choiceStartY + i * 30);
+        choiceText.setFont(m_font);
+        choiceText.setCharacterSize(20);
+        choiceText.setFillColor(i == 0 ? sf::Color::Yellow : sf::Color::White);
+        choiceText.setString(choices[i]);
+        choiceText.setPosition(startX + i * spacing, choiceY);
         m_choiceTexts.push_back(choiceText);
     }
 
-    // Position selector on first choice
-    if (!m_choiceTexts.empty()) {
-        m_choiceSelector.setPosition(m_choiceTexts[0].getPosition().x - 10,
-                                     m_choiceTexts[0].getPosition().y - 3);
-    }
+    updateChoiceSelector();
 
-    std::cout << "Dialogue with choices opened: " << npcName << " - " << choices.size() << " choices" << std::endl;
+    std::cout << "[Dialogue] " << npcName << " asking (Choices: " << choices.size() << ")" << std::endl;
 }
 
 void DialogueUI::showResponse(const std::string& npcName, const std::string& responseText) {
-    // Show response as simple dialogue
-    showDialogue(npcName, responseText);
+    // Show response as single-line dialogue
+    setDialogueLines(npcName, {responseText});
 }
 
 void DialogueUI::close() {
     m_isOpen = false;
     m_hasChoices = false;
     m_choiceTexts.clear();
-    std::cout << "Dialogue closed" << std::endl;
+    m_dialogueLines.clear();
+    m_currentLineIndex = 0;
+    std::cout << "[Dialogue] Closed" << std::endl;
 }
 
 bool DialogueUI::isOpen() const {
     return m_isOpen;
 }
 
-int DialogueUI::handleInput(const sf::Event& event) {
+int DialogueUI::handleConfirm() {
     if (!m_isOpen) return -1;
 
-    if (event.type == sf::Event::KeyPressed) {
-        // If simple dialogue (no choices), close on any key
-        if (!m_hasChoices) {
-            if (event.key.code == sf::Keyboard::E ||
-                event.key.code == sf::Keyboard::Enter ||
-                event.key.code == sf::Keyboard::Space) {
-                close();
-                return -1;
-            }
-        }
-        // If dialogue with choices, handle selection
-        else {
-            // Navigate up
-            if (event.key.code == sf::Keyboard::Up || event.key.code == sf::Keyboard::W) {
-                m_selectedChoice--;
-                if (m_selectedChoice < 0) {
-                    m_selectedChoice = m_numChoices - 1;
-                }
-                // Update selector position
-                m_choiceSelector.setPosition(m_choiceTexts[m_selectedChoice].getPosition().x - 10,
-                                            m_choiceTexts[m_selectedChoice].getPosition().y - 3);
-                std::cout << "Choice selected: " << m_selectedChoice << std::endl;
-            }
-            // Navigate down
-            else if (event.key.code == sf::Keyboard::Down || event.key.code == sf::Keyboard::S) {
-                m_selectedChoice++;
-                if (m_selectedChoice >= m_numChoices) {
-                    m_selectedChoice = 0;
-                }
-                // Update selector position
-                m_choiceSelector.setPosition(m_choiceTexts[m_selectedChoice].getPosition().x - 10,
-                                            m_choiceTexts[m_selectedChoice].getPosition().y - 3);
-                std::cout << "Choice selected: " << m_selectedChoice << std::endl;
-            }
-            // Confirm choice
-            else if (event.key.code == sf::Keyboard::Enter ||
-                     event.key.code == sf::Keyboard::E ||
-                     event.key.code == sf::Keyboard::Space) {
-                std::cout << "Choice confirmed: " << m_selectedChoice << std::endl;
-                return m_selectedChoice;
-            }
-        }
+    // If showing choices, confirm the selected choice
+    if (m_hasChoices) {
+        std::cout << "[Dialogue] Choice selected: " << m_selectedChoice << std::endl;
+        return m_selectedChoice;
     }
 
+    // If multi-line dialogue, advance to next line
+    if (m_currentLineIndex < (int)m_dialogueLines.size() - 1) {
+        m_currentLineIndex++;
+        updateDialogueText();
+        std::cout << "[Dialogue] Advanced to line " << (m_currentLineIndex + 1) << "/" << m_dialogueLines.size() << std::endl;
+        return -1;
+    }
+
+    // Last line of dialogue, close it
+    close();
     return -1;
 }
 
-void DialogueUI::render(sf::RenderWindow& window, const sf::View& worldView) {
+void DialogueUI::handleLeft() {
+    if (!m_hasChoices) return;
+
+    m_selectedChoice--;
+    if (m_selectedChoice < 0) {
+        m_selectedChoice = m_numChoices - 1;
+    }
+
+    updateChoiceSelector();
+    std::cout << "[Dialogue] Choice: " << m_selectedChoice << std::endl;
+}
+
+void DialogueUI::handleRight() {
+    if (!m_hasChoices) return;
+
+    m_selectedChoice++;
+    if (m_selectedChoice >= m_numChoices) {
+        m_selectedChoice = 0;
+    }
+
+    updateChoiceSelector();
+    std::cout << "[Dialogue] Choice: " << m_selectedChoice << std::endl;
+}
+
+void DialogueUI::render(sf::RenderWindow& window) {
     if (!m_isOpen) return;
 
     // Save current view and switch to default (UI) view
@@ -169,38 +184,60 @@ void DialogueUI::render(sf::RenderWindow& window, const sf::View& worldView) {
     // Draw dialogue box
     window.draw(m_dialogueBox);
 
-    // Draw name
-    window.draw(m_nameText);
+    // Only draw text if font is loaded
+    if (m_fontLoaded) {
+        // Draw name
+        window.draw(m_nameText);
 
-    // Draw dialogue text
-    window.draw(m_dialogueText);
+        // Draw dialogue text
+        window.draw(m_dialogueText);
 
-    // Draw choices if present
-    if (m_hasChoices) {
-        window.draw(m_choiceSelector);
-        for (const auto& choiceText : m_choiceTexts) {
-            window.draw(choiceText);
+        // Draw choices if present
+        if (m_hasChoices) {
+            window.draw(m_choiceSelector);
+            for (const auto& choiceText : m_choiceTexts) {
+                window.draw(choiceText);
+            }
         }
+    } else {
+        // Fallback: Draw text indicating font issue
+        sf::Text fallbackText;
+        fallbackText.setFont(m_font);
+        fallbackText.setCharacterSize(16);
+        fallbackText.setFillColor(sf::Color::White);
+        fallbackText.setString("[Font not loaded - dialogue active but not visible]");
+        fallbackText.setPosition(m_dialogueBox.getPosition().x + 20,
+                                 m_dialogueBox.getPosition().y + 60);
+        // Can't draw without font loaded
     }
 
     // Restore world view
     window.setView(originalView);
 }
 
-std::string DialogueUI::wrapText(const std::string& text, float maxWidth) {
-    // Simple text wrapping (not perfect, but works for now)
-    // In a real game, you'd measure actual text bounds
-    std::string result = text;
-
-    // Very basic wrapping: insert newline every ~50 characters near a space
-    size_t lineLength = 0;
-    for (size_t i = 0; i < result.length(); i++) {
-        lineLength++;
-        if (lineLength > 50 && result[i] == ' ') {
-            result[i] = '\n';
-            lineLength = 0;
-        }
+std::string DialogueUI::getResponseForChoice(int choiceIndex) const {
+    if (choiceIndex >= 0 && choiceIndex < (int)m_choiceResponses.size()) {
+        return m_choiceResponses[choiceIndex];
     }
+    return "";
+}
 
-    return result;
+void DialogueUI::updateDialogueText() {
+    if (m_currentLineIndex < (int)m_dialogueLines.size()) {
+        m_dialogueText.setString(m_dialogueLines[m_currentLineIndex]);
+    }
+}
+
+void DialogueUI::updateChoiceSelector() {
+    if (!m_choiceTexts.empty() && m_selectedChoice < (int)m_choiceTexts.size()) {
+        // Update text colors
+        for (int i = 0; i < (int)m_choiceTexts.size(); i++) {
+            m_choiceTexts[i].setFillColor(i == m_selectedChoice ? sf::Color::Yellow : sf::Color::White);
+        }
+
+        // Position selector behind selected choice
+        sf::FloatRect bounds = m_choiceTexts[m_selectedChoice].getGlobalBounds();
+        m_choiceSelector.setPosition(bounds.left - 10, bounds.top - 5);
+        m_choiceSelector.setSize(sf::Vector2f(bounds.width + 20, bounds.height + 10));
+    }
 }

@@ -114,24 +114,28 @@ int main()
     // Create NPCs with dialogue - each with different colors
     std::vector<NPC> npcs;
 
-    // NPC 1: Friendly villager near spawn (CYAN/Light Blue)
+    // NPC 1: Friendly villager near spawn (CYAN/Light Blue) - Multi-line dialogue
     NPC villager(480.0f, 320.0f, "Villager", sf::Color::Cyan);
-    villager.setDialogue("Hello traveler! Welcome to our village. Press SHIFT to run!");
+    villager.setDialogueLines({
+        "Hello traveler!",
+        "Welcome to our village.",
+        "Press SHIFT to run faster!"
+    });
     npcs.push_back(villager);
 
     // NPC 2: Merchant with choice dialogue (YELLOW/Gold)
     NPC merchant(640.0f, 160.0f, "Merchant", sf::Color::Yellow);
     std::vector<NPC::DialogueChoice> merchantChoices;
-    merchantChoices.push_back({"Yes, please!", "Wonderful! Here are some supplies for your journey!"});
-    merchantChoices.push_back({"No, thank you.", "Alright, come back if you need anything!"});
+    merchantChoices.push_back({"Yes please", "Wonderful! Here are some supplies!"});
+    merchantChoices.push_back({"No thanks", "Alright, come back anytime!"});
     merchant.setDialogueWithChoices("Would you like to buy something?", merchantChoices);
     npcs.push_back(merchant);
 
     // NPC 3: Guard near the house (RED)
     NPC guard(1088.0f, 768.0f, "Guard", sf::Color::Red);
     std::vector<NPC::DialogueChoice> guardChoices;
-    guardChoices.push_back({"I'm just exploring.", "Ah, a wanderer! Be careful out there!"});
-    guardChoices.push_back({"I'm looking for treasure!", "Treasure, eh! Try checking near the lake!"});
+    guardChoices.push_back({"Exploring", "A wanderer! Be careful out there!"});
+    guardChoices.push_back({"Treasure!", "Try checking near the lake!"});
     guard.setDialogueWithChoices("What brings you here, stranger?", guardChoices);
     npcs.push_back(guard);
 
@@ -146,19 +150,19 @@ int main()
     // Delta time = time since last frame, makes movement smooth and consistent
     sf::Clock clock;
 
-    std::cout << "==================================" << std::endl;
-    std::cout << "  Adventure Game v0.3.0" << std::endl;
-    std::cout << "==================================" << std::endl;
+    std::cout << "==========================================" << std::endl;
+    std::cout << "  Adventure Game v0.3.1" << std::endl;
+    std::cout << "==========================================" << std::endl;
     std::cout << "Controls:" << std::endl;
     std::cout << "  WASD or Arrow Keys - Move" << std::endl;
     std::cout << "  SHIFT - Run (faster movement)" << std::endl;
     std::cout << "  E - Talk to NPCs" << std::endl;
-    std::cout << "  Arrow Up/Down or W/S - Choose dialogue option" << std::endl;
-    std::cout << "  ENTER/E/SPACE - Confirm choice / Close dialogue" << std::endl;
+    std::cout << "  Z - Advance dialogue / Confirm choice" << std::endl;
+    std::cout << "  LEFT/RIGHT Arrows - Choose dialogue option" << std::endl;
     std::cout << "  ESC - Quit" << std::endl;
-    std::cout << "==================================" << std::endl;
-    std::cout << "NPCs: " << npcs.size() << " characters in the world" << std::endl;
-    std::cout << "==================================" << std::endl;
+    std::cout << "==========================================" << std::endl;
+    std::cout << "[Game] " << npcs.size() << " NPCs in world" << std::endl;
+    std::cout << "==========================================" << std::endl;
 
     // Main game loop - this runs until the window is closed
     while (window.isOpen())
@@ -175,14 +179,16 @@ int main()
             if (event.type == sf::Event::Closed)
                 window.close();
 
-            // If user presses Escape key, close the window
+            // Handle key presses
             if (event.type == sf::Event::KeyPressed)
             {
-                if (event.key.code == sf::Keyboard::Escape)
+                // ESC - Quit game
+                if (event.key.code == sf::Keyboard::Escape) {
                     window.close();
+                }
 
-                // Handle E key for NPC interaction (only when not in dialogue)
-                if (event.key.code == sf::Keyboard::E && !dialogueUI.isOpen())
+                // E - Talk to NPCs (only when not in dialogue)
+                else if (event.key.code == sf::Keyboard::E && !dialogueUI.isOpen())
                 {
                     // Check if player is near any NPC
                     for (auto& npc : npcs)
@@ -193,37 +199,53 @@ int main()
                             // Show appropriate dialogue
                             if (npc.hasChoices())
                             {
-                                dialogueUI.showDialogueWithChoices(
+                                // Convert DialogueChoice vector to simple string vector for UI
+                                std::vector<std::string> choiceTexts;
+                                for (const auto& choice : npc.getChoices()) {
+                                    choiceTexts.push_back(choice.text);
+                                }
+                                dialogueUI.setDialogueWithChoices(
                                     npc.getName(),
                                     npc.getDialoguePrompt(),
-                                    npc.getChoices()
+                                    choiceTexts
                                 );
                             }
                             else
                             {
-                                dialogueUI.showDialogue(npc.getName(), npc.getDialogue());
+                                dialogueUI.setDialogueLines(npc.getName(), npc.getDialogueLines());
                             }
                             break;
                         }
                     }
                 }
-            }
 
-            // Handle dialogue UI input
-            if (dialogueUI.isOpen())
-            {
-                int choiceIndex = dialogueUI.handleInput(event);
-                // If player made a choice
-                if (choiceIndex >= 0 && currentNPC != nullptr)
+                // Z - Advance dialogue or confirm choice (only when dialogue is open)
+                else if (event.key.code == sf::Keyboard::Z && dialogueUI.isOpen())
                 {
-                    // Show NPC's response
-                    const auto& choices = currentNPC->getChoices();
-                    if (choiceIndex < (int)choices.size())
+                    int choiceIndex = dialogueUI.handleConfirm();
+                    // If player made a choice
+                    if (choiceIndex >= 0 && currentNPC != nullptr)
                     {
-                        dialogueUI.showResponse(currentNPC->getName(),
-                                               choices[choiceIndex].responseText);
-                        lastChoiceIndex = choiceIndex;
+                        // Show NPC's response
+                        const auto& choices = currentNPC->getChoices();
+                        if (choiceIndex < (int)choices.size())
+                        {
+                            dialogueUI.showResponse(currentNPC->getName(),
+                                                   choices[choiceIndex].responseText);
+                        }
                     }
+                }
+
+                // LEFT - Navigate choices left (only during dialogue with choices)
+                else if (event.key.code == sf::Keyboard::Left && dialogueUI.isOpen())
+                {
+                    dialogueUI.handleLeft();
+                }
+
+                // RIGHT - Navigate choices right (only during dialogue with choices)
+                else if (event.key.code == sf::Keyboard::Right && dialogueUI.isOpen())
+                {
+                    dialogueUI.handleRight();
                 }
             }
         }
@@ -264,7 +286,7 @@ int main()
         player.render(window);   // Draw player on top
 
         // Draw UI (dialogue) in screen space (not world space)
-        dialogueUI.render(window, camera.getView());
+        dialogueUI.render(window);
 
         // Display everything we just drew
         window.display();

@@ -1,0 +1,14 @@
+Font Loading Instructions:
+
+To display text properly, you need a TrueType font file.
+
+Option 1: Use a system font (Linux/WSL)
+cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf assets/fonts/default.ttf
+
+Option 2: Download a free font
+wget https://github.com/google/fonts/raw/main/apache/roboto/static/Roboto-Regular.ttf -O assets/fonts/default.ttf
+
+Option 3: Use any .ttf file you have
+cp /path/to/your/font.ttf assets/fonts/default.ttf
+
+The game will run without a font but text won't be visible.

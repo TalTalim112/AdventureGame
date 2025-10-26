@@ -5,7 +5,6 @@
 NPC::NPC(float x, float y, const std::string& name, sf::Color color)
     : m_position(x, y)
     , m_name(name)
-    , m_dialogue("")
     , m_dialoguePrompt("")
     , m_hasChoices(false)
     , m_interactionRange(80.0f)  // Can interact within 80 pixels
@@ -45,8 +44,8 @@ sf::FloatRect NPC::getBounds() const {
     return m_shape.getGlobalBounds();
 }
 
-void NPC::setDialogue(const std::string& dialogue) {
-    m_dialogue = dialogue;
+void NPC::setDialogueLines(const std::vector<std::string>& lines) {
+    m_dialogueLines = lines;
     m_hasChoices = false;
     m_choices.clear();
 }
@@ -58,8 +57,8 @@ void NPC::setDialogueWithChoices(const std::string& prompt,
     m_hasChoices = true;
 }
 
-std::string NPC::getDialogue() const {
-    return m_dialogue;
+const std::vector<std::string>& NPC::getDialogueLines() const {
+    return m_dialogueLines;
 }
 
 bool NPC::hasChoices() const {

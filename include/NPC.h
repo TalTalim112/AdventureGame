@@ -61,10 +61,10 @@ public:
     sf::FloatRect getBounds() const;
 
     /**
-     * Set the NPC's dialogue text (simple dialogue without choices)
-     * @param dialogue The dialogue text to display
+     * Set the NPC's dialogue lines (multi-line dialogue without choices)
+     * @param lines Vector of dialogue lines (advance with Z)
      */
-    void setDialogue(const std::string& dialogue);
+    void setDialogueLines(const std::vector<std::string>& lines);
 
     /**
      * Set dialogue with multiple choice options
@@ -75,10 +75,10 @@ public:
                                 const std::vector<DialogueChoice>& choices);
 
     /**
-     * Get the dialogue text (for simple dialogue)
-     * @return The dialogue string
+     * Get the dialogue lines (for simple dialogue)
+     * @return Vector of dialogue lines
      */
-    std::string getDialogue() const;
+    const std::vector<std::string>& getDialogueLines() const;
 
     /**
      * Check if this NPC has dialogue choices
@@ -117,7 +117,7 @@ private:
     std::string m_name;             // NPC identifier
 
     // Dialogue system
-    std::string m_dialogue;         // Simple dialogue text
+    std::vector<std::string> m_dialogueLines;  // Multi-line dialogue
     std::string m_dialoguePrompt;   // Prompt for choice-based dialogue
     std::vector<DialogueChoice> m_choices;  // Available choices
     bool m_hasChoices;              // Whether dialogue has choices
